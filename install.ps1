@@ -3608,7 +3608,9 @@ $peonEntry = [PSCustomObject]@{
     hooks = @($peonHook)
 }
 
-$events = @("SessionStart", "SessionEnd", "SubagentStart", "Stop", "Notification", "PermissionRequest", "PreToolUse", "PostToolUseFailure", "PreCompact")
+# No PreToolUse: peon.ps1's $cursorMap ignores key case, so its Cursor entry "preToolUse" turned
+# every Claude Code tool call into a UserPromptSubmit (three within 10 s played user.spam).
+$events = @("SessionStart", "SessionEnd", "SubagentStart", "Stop", "Notification", "PermissionRequest", "PostToolUseFailure", "PreCompact")
 
 foreach ($evt in $events) {
     $eventHooks = @()
@@ -3804,9 +3806,11 @@ if ((-not $Local) -and (Test-Path $CopilotDir)) {
     # delivers the VS Code-compatible payload shape that peon.ps1 reads.
     # postToolUse is intentionally omitted: peon.ps1 has no PostToolUse
     # handler and routing through Stop floods the debounce window.
+    # PreToolUse is omitted too: peon.ps1 has no handler for it, and its
+    # case-insensitive $cursorMap turned it into UserPromptSubmit.
     $copilotEvents = @(
         "SessionStart", "SessionEnd", "SubagentStart", "Stop",
-        "Notification", "PermissionRequest", "PreToolUse",
+        "Notification", "PermissionRequest",
         "PostToolUseFailure", "PreCompact"
     )
     $copilotHooks = [ordered]@{}
