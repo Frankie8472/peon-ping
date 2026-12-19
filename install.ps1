@@ -3649,66 +3649,16 @@ foreach ($evt in $events) {
     }
 }
 
-$settings | ConvertTo-Json -Depth 10 | Write-PeonTextFile $SettingsFile
-Write-Host "  Hooks registered for: $($events -join ', ')" -ForegroundColor Green
-
-# --- Register UserPromptSubmit hook for /peon-ping-use command ---
-# (Claude Code uses UserPromptSubmit; Cursor uses beforeSubmitPrompt — see below)
-Write-Host "  Registering UserPromptSubmit hook for /peon-ping-use..."
-
-$beforeSubmitHookPath = Join-Path $InstallDir "scripts\hook-handle-use.ps1"
-$beforeSubmitCmd = "powershell -NoProfile -NonInteractive -File `"$beforeSubmitHookPath`""
-
-# Reload settings to ensure we have the latest
-$settings = Remove-Utf8Bom (Get-Content $SettingsFile -Raw) | ConvertFrom-Json
-
-$beforeSubmitHook = [PSCustomObject]@{
-    type = "command"
-    command = $beforeSubmitCmd
-    timeout = 5
-}
-
-$beforeSubmitEntry = [PSCustomObject]@{
-    matcher = ""
-    hooks = @($beforeSubmitHook)
-}
-
-# Register under UserPromptSubmit (valid Claude Code event)
-$eventHooks = @()
-if ($settings.hooks | Get-Member -Name "UserPromptSubmit" -MemberType NoteProperty) {
-    # Strip only handle-use hooks from each matcher entry; keep sibling hooks
-    # (peon.ps1 and any user-registered hooks). Drop a matcher entry only if
-    # its hooks list becomes empty.
-    $eventHooks = @($settings.hooks.UserPromptSubmit | ForEach-Object {
-        $entry = $_
-        $keptHooks = @($entry.hooks | Where-Object {
-            -not ($_.command -and $_.command -match "hook-handle-use")
-        })
-        if ($keptHooks.Count -gt 0) {
-            # See matcher-coalesce comment above.
-            $matcherValue = if ($null -eq $entry.matcher) { "" } else { $entry.matcher }
-            [PSCustomObject]@{
-                matcher = $matcherValue
-                hooks   = $keptHooks
-            }
-        }
-    } | Where-Object { $_ -ne $null })
-}
-$eventHooks += $beforeSubmitEntry
-
-if ($settings.hooks | Get-Member -Name "UserPromptSubmit" -MemberType NoteProperty) {
-    $settings.hooks.UserPromptSubmit = $eventHooks
-} else {
-    $settings.hooks | Add-Member -NotePropertyName "UserPromptSubmit" -NotePropertyValue $eventHooks
-}
-
 # Clean up stale beforeSubmitPrompt key if present (was incorrectly registered before)
 if ($settings.hooks | Get-Member -Name "beforeSubmitPrompt" -MemberType NoteProperty) {
     $settings.hooks.PSObject.Properties.Remove("beforeSubmitPrompt")
 }
 
 $settings | ConvertTo-Json -Depth 10 | Write-PeonTextFile $SettingsFile
-Write-Host "  UserPromptSubmit hook registered for /peon-ping-use" -ForegroundColor Green
+Write-Host "  Hooks registered for: $($events -join ', ')" -ForegroundColor Green
+
+# /peon-ping-use gets no UserPromptSubmit hook here: hook-handle-use.ps1 started PowerShell (~1 s) on
+# every prompt only to skip a model call, and the skill's manual fallback handles the command.
 } # end if ($ClaudeCodeDetected)
 
 # --- Register Cursor hooks if ~/.cursor exists ---
