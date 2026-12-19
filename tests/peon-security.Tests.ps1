@@ -281,23 +281,20 @@ Describe "win-play.ps1: WAV/MP3 Branching and Player Chain" {
         Remove-Item -Recurse -Force $script:wpDir -ErrorAction SilentlyContinue
     }
 
-    # Scenario 10: WAV file uses SoundPlayer path (not CLI players)
-    It "Scenario 10: WAV file takes SoundPlayer branch, not CLI players" {
+    # Scenario 10: a WAV that native playback can't play falls back to the CLI players
+    It "Scenario 10: WAV file falls back to ffplay when native playback fails" {
         script:New-MockPlayer -Name "ffplay" -Dir $script:mockDir -LogFile $script:mockLog
         $wavFile = Join-Path $script:wpDir "test.wav"
-        # SoundPlayer will throw on dummy WAV -- that's expected; we verify ffplay is NOT called
+        # MediaPlayer can't open the dummy WAV, so win-play.ps1 must go on to ffplay
         script:Invoke-WinPlay -AudioPath $wavFile -Vol 0.5 -MockPath "$($script:mockDir);$env:PATH" | Out-Null
 
-        if (Test-Path $script:mockLog) {
-            $logContent = Get-Content $script:mockLog -Raw
-            $logContent | Should -Not -Match "ffplay"
-        }
-        # No log file also means ffplay was not called -- pass
+        $script:mockLog | Should -Exist
+        Get-Content $script:mockLog -Raw | Should -Match "ffplay"
     }
 
     # Scenarios 11-16 exercise the CLI player fallback chain. They use .ogg
-    # (an "exotic" extension) because wav/mp3/wma are now handled by the
-    # MediaPlayer branch in win-play.ps1 and would never reach the CLI chain.
+    # (an "exotic" extension) because wav/mp3/wma go to the MediaPlayer
+    # branch in win-play.ps1 first and reach the CLI chain only when it fails.
 
     # Scenario 11: exotic file tries ffplay first with correct volume
     It "Scenario 11: exotic file uses ffplay with volume = vol * 100" {

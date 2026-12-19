@@ -29,7 +29,8 @@ function Invoke-NativeMediaPlayback {
         $failed = $false
         $opened = $false
         while ([datetime]::UtcNow -lt $deadline) {
-            [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke(
+            # Discard Invoke's result: it would join the function's output, which then reads as success.
+            $null = [System.Windows.Threading.Dispatcher]::CurrentDispatcher.Invoke(
                 [System.Windows.Threading.DispatcherPriority]::Background,
                 [Action]{ }
             )
