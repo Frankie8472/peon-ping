@@ -87,7 +87,11 @@ if ($path -match '\.(wav|mp3|wma)$') {
 $ffplay = Get-Command ffplay -ErrorAction SilentlyContinue
 if ($ffplay) {
     $ffVol = [math]::Max(0, [math]::Min(100, [int]($vol * 100)))
-    & $ffplay.Source -nodisp -autoexit -volume $ffVol $path 2>$null
+    # -autoexit closes the audio device while ~0.1 s is still buffered, which clips sounds that end without
+    # silence, and ffplay never flushes -af filters at EOF. So pad 0.5 s of silence inside the input instead;
+    # the path is escaped for the option value, then for the filtergraph.
+    $graphPath = (($path -replace '\\', '/') -replace "[':]", '\$&') -replace "'", "'\''"
+    & $ffplay.Source -nodisp -autoexit -volume $ffVol -f lavfi "amovie='$graphPath',apad=pad_dur=0.5" 2>$null
     exit 0
 }
 
