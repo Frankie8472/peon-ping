@@ -3601,6 +3601,8 @@ $peonHook = [PSCustomObject]@{
     type = "command"
     command = $hookCmd
     timeout = 10
+    # peon.ps1 returns nothing Claude Code reads, so don't make it wait ~1.4 s for PowerShell to start.
+    async = $true
 }
 
 $peonEntry = [PSCustomObject]@{
