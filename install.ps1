@@ -2847,6 +2847,13 @@ switch ($hookEvent) {
         if ($recentPrompts.Count -ge $annoyedThreshold) {
             $category = "user.spam"
         }
+        # Prompt sounds as in peon.sh: a prompt that isn't spam plays task.acknowledge.
+        # A category counts as on only when set to true; user.spam defaults to on and task.acknowledge to off.
+        $_cats = $config.categories
+        $_spamOn = ($null -eq $_cats) -or ($null -eq $_cats.'user.spam') -or ("$($_cats.'user.spam')" -eq 'true')
+        $_ackOn = ($null -ne $_cats) -and ("$($_cats.'task.acknowledge')" -eq 'true')
+        if ($category -eq "user.spam" -and -not $_spamOn) { $category = $null }
+        if (-not $category -and $_ackOn) { $category = "task.acknowledge" }
     }
     "PostToolUseFailure" {
         $category = "task.error"
@@ -3612,7 +3619,7 @@ $peonEntry = [PSCustomObject]@{
 
 # No PreToolUse: peon.ps1's $cursorMap ignores key case, so its Cursor entry "preToolUse" turned
 # every Claude Code tool call into a UserPromptSubmit (three within 10 s played user.spam).
-$events = @("SessionStart", "SessionEnd", "SubagentStart", "Stop", "Notification", "PermissionRequest", "PostToolUseFailure", "PreCompact")
+$events = @("SessionStart", "SessionEnd", "UserPromptSubmit", "SubagentStart", "Stop", "Notification", "PermissionRequest", "PostToolUseFailure", "PreCompact")
 
 foreach ($evt in $events) {
     $eventHooks = @()
