@@ -47,7 +47,8 @@ Describe "install.ps1 hook re-registration" {
         $rebuilt = @($settings.hooks.PostToolUseFailure | ForEach-Object {
             $entry = $_
             $keptHooks = @($entry.hooks | Where-Object {
-                -not ($_.command -and ($_.command -match "peon\.(ps1|sh)" -or $_.command -match "notify\.sh"))
+                $hookLine = (@($_.command) + @($_.args)) -join " "
+                -not ($hookLine -match "peon\.(ps1|sh)" -or $hookLine -match "notify\.sh")
             })
             if ($keptHooks.Count -gt 0) {
                 $matcherValue = if ($null -eq $entry.matcher) { "" } else { $entry.matcher }
@@ -85,7 +86,8 @@ Describe "install.ps1 hook re-registration" {
         $rebuilt = @($settings.hooks.PreToolUse | ForEach-Object {
             $entry = $_
             $keptHooks = @($entry.hooks | Where-Object {
-                -not ($_.command -and ($_.command -match "peon\.(ps1|sh)" -or $_.command -match "notify\.sh"))
+                $hookLine = (@($_.command) + @($_.args)) -join " "
+                -not ($hookLine -match "peon\.(ps1|sh)" -or $hookLine -match "notify\.sh")
             })
             if ($keptHooks.Count -gt 0) {
                 $matcherValue = if ($null -eq $entry.matcher) { "" } else { $entry.matcher }
@@ -98,6 +100,73 @@ Describe "install.ps1 hook re-registration" {
 
         $output = $rebuilt | ConvertTo-Json -Depth 10
         $output | Should -Match '"matcher":\s*"Bash"'
+    }
+}
+
+Describe "peon hooks in settings.json" {
+    # Runs the shipped code under Windows PowerShell 5.1, which reads files without a BOM as ANSI.
+    BeforeEach {
+        $script:Home5 = Join-Path ([System.IO.Path]::GetTempPath()) "peon-hooks-$([guid]::NewGuid().ToString('N'))"
+        $script:PeonDir = Join-Path $script:Home5 ".claude\hooks\peon-ping"
+        New-Item -ItemType Directory -Path $script:PeonDir -Force | Out-Null
+        $script:Settings = Join-Path $script:Home5 ".claude\settings.json"
+        $peon = (Join-Path $script:PeonDir "peon.ps1").Replace('\', '\\')
+        $umlaut = [char]0xFC
+        $json = @"
+{ "note": "gr$($umlaut)ezi", "hooks": {
+  "Stop": [ { "matcher": "", "hooks": [
+    { "type": "command", "command": "powershell -NoProfile -File \"$peon\"" },
+    { "type": "command", "command": "powershell.exe", "args": ["-File", "$peon"], "async": true },
+    { "type": "command", "command": "node", "args": ["other.js"] } ] } ],
+  "PreCompact": [ { "matcher": "", "hooks": [ { "type": "command", "command": "third-party.exe" } ] } ] } }
+"@
+        [System.IO.File]::WriteAllText($script:Settings, $json, (New-Object System.Text.UTF8Encoding $false))
+        $script:Run5 = {
+            param($file)
+            $saved = $env:USERPROFILE, $env:PSModulePath
+            try {
+                $env:USERPROFILE = $script:Home5
+                $env:PSModulePath = $null
+                & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $file 2>&1 | Out-Null
+            } finally { $env:USERPROFILE, $env:PSModulePath = $saved }
+            Get-Content $script:Settings -Raw -Encoding UTF8 | ConvertFrom-Json
+        }
+    }
+    AfterEach { Remove-Item $script:Home5 -Recurse -Force -ErrorAction SilentlyContinue }
+
+    It "install replaces both hook forms with one shell-free hook and keeps the rest" {
+        $src = Get-Content $script:InstallPs1 -Raw -Encoding UTF8
+        $from = $src.IndexOf('# Load settings as PSCustomObject')
+        $to = $src.IndexOf('Write-Host "  Hooks registered for:')
+        $file = Join-Path $script:Home5 "register.ps1"
+        $head = ". '$(Join-Path $script:RepoRoot 'scripts\install-utils.ps1')'`n`$SettingsFile = '$script:Settings'`n`$hookScriptPath = '$(Join-Path $script:PeonDir 'peon.ps1')'`n"
+        Set-Content -Path $file -Value ($head + $src.Substring($from, $to - $from)) -Encoding utf8BOM
+
+        $s = & $script:Run5 $file
+        $s = & $script:Run5 $file
+
+        $s.note | Should -Be "gr$([char]0xFC)ezi"
+        foreach ($evt in "SessionStart", "SessionEnd", "UserPromptSubmit", "SubagentStart", "Stop", "Notification", "PermissionRequest", "PostToolUseFailure", "PreCompact") {
+            $peonHooks = @($s.hooks.$evt.hooks | Where-Object { "$($_.command) $($_.args)" -match 'peon\.ps1' })
+            $peonHooks.Count | Should -Be 1 -Because "$evt has one peon hook"
+            $peonHooks[0].command | Should -Be "powershell.exe"
+            $peonHooks[0].args[-1] | Should -Be (Join-Path $script:PeonDir "peon.ps1")
+            $peonHooks[0].async | Should -BeTrue
+        }
+        @($s.hooks.Stop.hooks | Where-Object command -eq "node").Count | Should -Be 1
+        @($s.hooks.PreCompact.hooks | Where-Object command -eq "third-party.exe").Count | Should -Be 1
+    }
+
+    It "uninstall removes both hook forms and keeps the rest" {
+        $file = Join-Path $script:PeonDir "uninstall.ps1"
+        Copy-Item (Join-Path $script:RepoRoot "uninstall.ps1") $file
+
+        $s = & $script:Run5 $file
+
+        $s.note | Should -Be "gr$([char]0xFC)ezi"
+        @($s.hooks.Stop.hooks).Count | Should -Be 1
+        $s.hooks.Stop.hooks[0].command | Should -Be "node"
+        $s.hooks.PreCompact.hooks[0].command | Should -Be "third-party.exe"
     }
 }
 

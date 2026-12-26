@@ -3588,8 +3588,6 @@ if (-not $ClaudeCodeDetected) {
 Write-Host ""
 Write-Host "Registering Claude Code hooks..."
 
-$hookCmd = "powershell -NoProfile -NonInteractive -File `"$hookScriptPath`""
-
 # Load settings as PSCustomObject (not hashtable) to preserve all existing
 # values — arrays, strings, nested objects — without corruption.
 # Previous approach used ConvertTo-Hashtable which mangled string arrays
@@ -3612,7 +3610,9 @@ if (-not ($settings | Get-Member -Name "hooks" -MemberType NoteProperty)) {
 # Build the peon hook entry as PSCustomObject (not hashtable)
 $peonHook = [PSCustomObject]@{
     type = "command"
-    command = $hookCmd
+    # args starts PowerShell directly; a plain command goes through Git Bash, which can fail to start.
+    command = "powershell.exe"
+    args = @("-NoProfile", "-NonInteractive", "-File", $hookScriptPath)
     timeout = 10
     # peon.ps1 returns nothing Claude Code reads, so don't make it wait ~1.4 s for PowerShell to start.
     async = $true
@@ -3636,7 +3636,9 @@ foreach ($evt in $events) {
         $eventHooks = @($settings.hooks.$evt | ForEach-Object {
             $entry = $_
             $keptHooks = @($entry.hooks | Where-Object {
-                -not ($_.command -and ($_.command -match "peon\.(ps1|sh)" -or $_.command -match "notify\.sh"))
+                # The script path is in command, or in args for hooks started without a shell.
+                $hookLine = (@($_.command) + @($_.args)) -join " "
+                -not ($hookLine -match "peon\.(ps1|sh)" -or $hookLine -match "notify\.sh")
             })
             if ($keptHooks.Count -gt 0) {
                 # Coalesce a missing matcher property to "" — accessing a missing

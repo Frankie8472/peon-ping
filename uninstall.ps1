@@ -88,7 +88,9 @@ if (Test-Path $SettingsFile) {
                 $filtered = @($entries | ForEach-Object {
                     $entry = $_
                     $keptHooks = @(@($entry.hooks) | Where-Object {
-                        -not ($_.command -and ($_.command -match "peon\.ps1" -or $_.command -match "peon\.sh" -or $_.command -match "notify\.sh" -or $_.command -match "hook-handle-use"))
+                        # The script path is in command, or in args for hooks started without a shell.
+                        $hookLine = (@($_.command) + @($_.args)) -join " "
+                        -not ($hookLine -match "peon\.ps1" -or $hookLine -match "peon\.sh" -or $hookLine -match "notify\.sh" -or $hookLine -match "hook-handle-use")
                     })
                     if ($keptHooks.Count -gt 0) {
                         [PSCustomObject]@{
