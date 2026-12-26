@@ -70,7 +70,7 @@ if (Test-Path $SettingsFile) {
     Write-Host "Removing peon hooks from settings.json..."
 
     try {
-        $settingsObj = Remove-Utf8Bom (Get-Content $SettingsFile -Raw) | ConvertFrom-Json
+        $settingsObj = Remove-Utf8Bom (Get-Content $SettingsFile -Raw -Encoding UTF8) | ConvertFrom-Json
         $eventsChanged = @()
 
         if ($settingsObj.hooks) {

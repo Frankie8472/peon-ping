@@ -3598,7 +3598,7 @@ $hookCmd = "powershell -NoProfile -NonInteractive -File `"$hookScriptPath`""
 $settings = [PSCustomObject]@{}
 if (Test-Path $SettingsFile) {
     try {
-        $settings = Remove-Utf8Bom (Get-Content $SettingsFile -Raw) | ConvertFrom-Json
+        $settings = Remove-Utf8Bom (Get-Content $SettingsFile -Raw -Encoding UTF8) | ConvertFrom-Json
     } catch {
         $settings = [PSCustomObject]@{}
     }
