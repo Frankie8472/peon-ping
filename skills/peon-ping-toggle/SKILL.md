@@ -1,12 +1,12 @@
 ---
 name: peon-ping-toggle
-description: Toggle peon-ping sound notifications on/off. Use when user wants to mute, unmute, pause, or resume peon sounds during a Claude Code session. Also handles config changes like volume, pack rotation, categories — any peon-ping setting.
+description: Toggle peon-ping sound notifications on/off. Use when user wants to mute, unmute, pause, or resume peon sounds during a Claude Code session. Other peon-ping settings (volume, pack rotation, categories) belong to peon-ping-config.
 user-invocable: true
 ---
 
 # peon-ping-toggle
 
-Toggle peon-ping sounds on or off. Also handles any peon-ping configuration changes.
+Toggle peon-ping sounds on or off.
 
 ## Toggle sounds
 
@@ -36,12 +36,12 @@ This command toggles the **master audio switch** (`enabled` config). When disabl
 - ❌ Desktop notifications also stop (they require sounds to be enabled)
 - ❌ Mobile notifications also stop
 
-**For notification-only control**, use `/peon-ping-config` to set `desktop_notifications: false`. This keeps sounds playing while suppressing desktop popups.
+**For notification-only control**, set `desktop_notifications: false` through the peon-ping-config skill. This keeps sounds playing while suppressing desktop popups.
 
 ## Examples
 
 "Mute peon-ping completely" → Sets `enabled: false`
-"Just disable the popups but keep sounds" → Sets `desktop_notifications: false` (use `/peon-ping-config` instead)
+"Just disable the popups but keep sounds" → Sets `desktop_notifications: false` (peon-ping-config's job, not this toggle)
 
 ## Configuration changes
 

@@ -31,7 +31,7 @@ Report the output to the user. The command will print the updated rep count and 
 
 ## If trainer is not enabled
 
-If the output says trainer is not enabled, tell the user to run `/peon-ping-toggle` or `peon trainer on` first.
+If the output says trainer is not enabled, tell the user to run `peon trainer on` first.
 
 ## Check status
 

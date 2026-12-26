@@ -14,14 +14,12 @@ Set which voice pack (character voice) plays for the current chat session.
 
 ## How it works
 
-When the user types `/peon-ping-use <packname>`, a **beforeSubmitPrompt hook** intercepts the command before it reaches the model and handles it instantly:
+When the user types `/peon-ping-use <packname>`, a **prompt-submit hook** intercepts the command before it reaches the model and handles it instantly:
 
 1. Validates the requested pack exists
 2. Enables `session_override` rotation mode in config.json
 3. Maps the current session ID to the requested pack in .state.json
 4. Returns immediate confirmation (zero tokens used)
-
-When the hook blocks the message, Cursor keeps your cursor in the input field so you can type your next message right away.
 
 The hook scripts (`scripts/hook-handle-use.sh` and `scripts/hook-handle-use.ps1`) do all the work - this SKILL.md file exists solely for discoverability in the `/` command autocomplete menu.
 
@@ -62,10 +60,10 @@ Parse the output to verify the requested pack exists.
 
 ### 3. Get session ID
 
-The session ID is available in the environment variable `CLAUDE_SESSION_ID`. Read it:
+The session ID is available in the environment variable `CLAUDE_CODE_SESSION_ID`. Read it:
 
 ```bash
-echo "$CLAUDE_SESSION_ID"
+echo "$CLAUDE_CODE_SESSION_ID"
 ```
 
 **If empty (Cursor users):** Use `"default"` as the key in `session_packs`. This applies the pack to all sessions without explicit assignment. Add `session_packs["default"] = {"pack": "PACK_NAME", "last_used": UNIX_TIMESTAMP}`.
@@ -107,7 +105,7 @@ Update the `session_packs` object to map this session to the requested pack. If 
 }
 ```
 
-Use StrReplace or edit the JSON to add/update the entry:
+Edit the JSON to add or update the entry:
 
 - If `session_packs` exists: add or update the session ID key
 - If `session_packs` doesn't exist: add it after the opening brace
